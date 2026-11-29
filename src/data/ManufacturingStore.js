@@ -169,7 +169,9 @@ export class ManufacturingStore extends EventTarget {
       storage === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storage;
     this.persistenceWarning = null;
     this.sessionRealRole = DEFAULT_ROLE;
-    this.sessionPreviewRole = DEFAULT_ROLE;
+    this.sessionAssignedRoles = [DEFAULT_ROLE];
+    this.sessionActiveRole = DEFAULT_ROLE;
+    this.sessionPreviewRole = null;
 
     this.companies = clone(master.companies);
     this.unitsOfMeasure = clone(master.unitsOfMeasure);
@@ -212,10 +214,34 @@ export class ManufacturingStore extends EventTarget {
     this.#resetInventory();
   }
 
-  setSessionRole(realRole, previewRole = realRole) {
-    this.sessionRealRole = ROLE_ORDER.includes(realRole) ? realRole : DEFAULT_ROLE;
-    this.sessionPreviewRole = ROLE_ORDER.includes(previewRole) ? previewRole : this.sessionRealRole;
-    return { realRole: this.sessionRealRole, previewRole: this.sessionPreviewRole };
+  setSessionRole(realRole, options = realRole) {
+    const resolvedRealRole = ROLE_ORDER.includes(realRole) ? realRole : DEFAULT_ROLE;
+    let assignedRoles = [resolvedRealRole];
+    let activeRole = resolvedRealRole;
+    let previewRole = null;
+
+    if (typeof options === 'string') {
+      previewRole = ROLE_ORDER.includes(options) && options !== resolvedRealRole ? options : null;
+    } else if (options && typeof options === 'object') {
+      const requested = Array.isArray(options.assignedRoles)
+        ? options.assignedRoles.filter((role) => ROLE_ORDER.includes(role))
+        : [];
+      assignedRoles = requested.length ? [...new Set(requested)] : [resolvedRealRole];
+      activeRole = ROLE_ORDER.includes(options.activeRole) ? options.activeRole : assignedRoles[0];
+      if (!assignedRoles.includes(activeRole)) activeRole = assignedRoles[0];
+      previewRole = ROLE_ORDER.includes(options.previewRole) ? options.previewRole : null;
+    }
+
+    this.sessionRealRole = resolvedRealRole;
+    this.sessionAssignedRoles = assignedRoles;
+    this.sessionActiveRole = activeRole;
+    this.sessionPreviewRole = previewRole;
+    return {
+      realRole: resolvedRealRole,
+      assignedRoles: [...assignedRoles],
+      activeRole,
+      previewRole,
+    };
   }
 
   resetDemoData() {
@@ -340,7 +366,9 @@ export class ManufacturingStore extends EventTarget {
   }
 
   #can(action) {
-    return can(this.sessionRealRole, action) && can(this.sessionPreviewRole, action);
+    if (!can(this.sessionActiveRole, action)) return false;
+    if (this.sessionPreviewRole && !can(this.sessionPreviewRole, action)) return false;
+    return true;
   }
 
   #canAny(actions) {

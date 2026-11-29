@@ -37,18 +37,18 @@ El inicio es un login genérico: no muestra roles, descripciones ni pistas sobre
 
 | Usuario | Contraseña | Persona | Rol | Módulo de inicio |
 |---|---|---|---|---|
-| `jefa.planta` | `ForjaPlanta26!` | Bárbara Ilicura Sotomayor | Jefa de Planta (`plant_manager`, administradora) | Panel de planta (`#/plant`) |
-| `planificador.ops` | `Calendario2026!` | Marisol Antihuala Cárcamo | Planificador (`planner`) | Planificación (`#/scheduling`) |
-| `ingeniero.prod` | `RutaOptimal26!` | Efraín Troncoso Bustamante | Ingeniero de Producción (`production_engineer`) | Balance de líneas (`#/line-balance`) |
-| `supervisor.linea` | `TurnoLinea26!` | Cristóbal Zermeño Aravena | Supervisor de Línea (`supervisor`) | Supervisión (`#/supervision`) |
-| `operador.planta` | `Estacion2026!` | Yanis Cheuquemán Linco | Operador (`operator`) | Estación (`#/operator`) |
-| `mantencion.mgr` | `TallerMaq26!` | Ruperto Espinoza Gaete | Encargado de Mantenimiento (`maintenance`) | Mantenimiento (`#/maintenance`) |
+| `jefa` | `jefa` | Bárbara Ilicura Sotomayor | Jefa de Planta (`plant_manager`, administradora) | Panel de planta (`#/plant`) |
+| `planificador` | `planificador` | Marisol Antihuala Cárcamo | Planificador (`planner`) | Planificación (`#/scheduling`) |
+| `ingeniero` | `ingeniero` | Efraín Troncoso Bustamante | Ingeniero de Producción (`production_engineer`) | Balance de líneas (`#/line-balance`) |
+| `supervisor` | `supervisor` | Cristóbal Zermeño Aravena | Supervisor de Línea (`supervisor`) | Supervisión (`#/supervision`) |
+| `operador` | `operador` | Yanis Cheuquemán Linco | Operador (`operator`) | Estación (`#/operator`) |
+| `mantencion` | `mantencion` | Ruperto Espinoza Gaete | Encargado de Mantenimiento (`maintenance`) | Mantenimiento (`#/maintenance`) |
 
 No hay autenticación real ni backend: es una simulación frontend. El formulario valida las credenciales con `src/data/fixtures/demo-accounts.js`, guarda el rol del login en `erp.manufacturing.role` y vuelve al ingreso al cargar la página o al pulsar **Cerrar sesión**. No existen las cuentas `usuario`, `test` ni `doble`, y no hay controles de cambio de rol en la cabecera ni en los paneles.
 
-**Ver como** aparece solo en el menú de usuario de `jefa.planta`. Es una previsualización temporal: muestra «Viendo como: <rol>» y aplica la intersección de permisos entre el rol autenticado y el rol previsualizado, sin ampliarlos. La identidad y la contraseña siguen siendo las del login; cerrar sesión descarta la previsualización.
+**Ver como** aparece solo en el menú de usuario de `jefa`. Es una previsualización temporal: muestra «Viendo como: <rol>» y aplica la intersección de permisos entre el rol autenticado y el rol previsualizado, sin ampliarlos. La identidad y la contraseña siguen siendo las del login; cerrar sesión descarta la previsualización.
 
-La única página **Roles** (`#/roles`) está disponible solo para `jefa.planta`, integra las seis tarjetas y las seis tablas, y permite altas de usuario con un solo rol y bajas confirmadas por rol. No existe el botón **Datos de roles**, una vista independiente `#/admin-roles` ni asignaciones adicionales de rol.
+La única página **Roles** (`#/roles`) está disponible solo para `jefa`, integra las seis tarjetas y las seis tablas, y permite altas de usuario con un solo rol y bajas confirmadas por rol. No existe el botón **Datos de roles**, una vista independiente `#/admin-roles` ni asignaciones adicionales de rol.
 
 | Rol | Módulos principales |
 |---|---|
@@ -65,7 +65,7 @@ La etiqueta visible canónica es **Operador** en toda la interfaz. Los permisos 
 
 El menú de usuario ofrece **Cambiar contraseña** a cualquier cuenta autenticada. El diálogo (`src/components/ChangePasswordDialog.js`) solicita **Contraseña actual**, **Nueva contraseña** y **Confirmar nueva contraseña**: recorta espacios, exige que la actual y la nueva no estén vacías, verifica que la nueva coincida con la confirmación y valida la contraseña actual contra el usuario autenticado.
 
-`ManufacturingStore.changeUserPassword(username, currentPassword, newPassword)` actualiza la contraseña en la tabla o tablas donde aparece el usuario y persiste el cambio en el snapshot `erp.manufacturing.v2`. Para las cuentas demo el valor inicial es el de la tabla anterior, no necesariamente el nombre de usuario; para cuentas nuevas sí es igual al usuario.
+`ManufacturingStore.changeUserPassword(username, currentPassword, newPassword)` actualiza la contraseña en la tabla o tablas donde aparece el usuario y persiste el cambio en el snapshot `erp.manufacturing.v2`. Para las seis cuentas demo y las cuentas nuevas el valor inicial es el nombre de usuario; la funcionalidad **Cambiar contraseña** conserva su comportamiento y permite reemplazarlo por otra credencial vigente.
 
 ## Navegación
 

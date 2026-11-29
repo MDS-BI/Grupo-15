@@ -10,12 +10,12 @@ import {
 } from '../../src/data/persistence.js';
 
 const EXPECTED_ACCOUNTS = {
-  plant_manager: { username: 'jefa.planta', password: 'ForjaPlanta26!' },
-  planner: { username: 'planificador.ops', password: 'Calendario2026!' },
-  production_engineer: { username: 'ingeniero.prod', password: 'RutaOptimal26!' },
-  supervisor: { username: 'supervisor.linea', password: 'TurnoLinea26!' },
-  operator: { username: 'operador.planta', password: 'Estacion2026!' },
-  maintenance: { username: 'mantencion.mgr', password: 'TallerMaq26!' },
+  plant_manager: { username: 'jefa', password: 'jefa' },
+  planner: { username: 'planificador', password: 'planificador' },
+  production_engineer: { username: 'ingeniero', password: 'ingeniero' },
+  supervisor: { username: 'supervisor', password: 'supervisor' },
+  operator: { username: 'operador', password: 'operador' },
+  maintenance: { username: 'mantencion', password: 'mantencion' },
 };
 
 const ROLE_KEYS = {
@@ -145,11 +145,11 @@ describe('Credenciales de las seis tablas de roles', () => {
     const before = storage.getItem(SNAPSHOT_KEY);
     onChange.mockClear();
 
-    const result = store.removeRoleUser('plant_manager', ' jefa.planta ');
+    const result = store.removeRoleUser('plant_manager', ' jefa ');
 
     expect(isSuccess(result)).toBe(false);
     expect(failureReason(result)).toBe('last-plant-manager');
-    expect(store.roleUsersFor('plant_manager').map((row) => row.username)).toEqual(['jefa.planta']);
+    expect(store.roleUsersFor('plant_manager').map((row) => row.username)).toEqual(['jefa']);
     expect(storage.getItem(SNAPSHOT_KEY)).toBe(before);
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -159,17 +159,45 @@ describe('Credenciales de las seis tablas de roles', () => {
     const store = new ManufacturingStore({ storage });
     store.setSessionRole('plant_manager', 'plant_manager');
 
-    const result = store.changeUserPassword(' ingeniero.prod ', 'RutaOptimal26!', 'NuevaClave123');
+    const result = store.changeUserPassword(' ingeniero ', 'ingeniero', 'NuevaClave123');
 
     expect(isSuccess(result)).toBe(true);
     const reloaded = new ManufacturingStore({ storage });
     const roleUsers = Object.fromEntries(
       CANONICAL_ROLES.map((role) => [role, reloaded.roleUsersFor(role)]),
     );
-    expect(authRoles(authenticate('ingeniero.prod', 'NuevaClave123', roleUsers))).toEqual([
+    expect(authRoles(authenticate('ingeniero', 'NuevaClave123', roleUsers))).toEqual([
       'production_engineer',
     ]);
-    expect(authenticate('ingeniero.prod', 'RutaOptimal26!', roleUsers)).toBeNull();
+    expect(authenticate('ingeniero', 'ingeniero', roleUsers)).toBeNull();
+  });
+
+  it('actualiza la credencial en todas las tablas de una cuenta multi-rol', () => {
+    const storage = memoryStorage();
+    const store = new ManufacturingStore({ storage });
+    store.setSessionRole('plant_manager', 'plant_manager');
+    expect(
+      store.createUserWithRoles('multicred', ['maintenance', 'operator', 'planner']),
+    ).toHaveLength(3);
+
+    const result = store.changeUserPassword(' MULTICRED ', 'multicred', 'ClaveMulti123');
+
+    expect(isSuccess(result)).toBe(true);
+    expect(result.updated).toBe(3);
+    const reloaded = new ManufacturingStore({ storage });
+    const roleUsers = Object.fromEntries(
+      CANONICAL_ROLES.map((role) => [role, reloaded.roleUsersFor(role)]),
+    );
+    expect(authRoles(authenticate('multicred', 'ClaveMulti123', roleUsers))).toEqual([
+      'planner',
+      'operator',
+      'maintenance',
+    ]);
+    expect(authenticate('multicred', 'multicred', roleUsers)).toBeNull();
+    for (const role of CANONICAL_ROLES) {
+      const rows = roleUsers[role].filter((row) => row.username === 'multicred');
+      for (const row of rows) expect(row.password).toBe('ClaveMulti123');
+    }
   });
 });
 
@@ -211,7 +239,7 @@ describe('Migración de snapshots v2 de roles', () => {
 
   it('conserva un snapshot ya migrado sin vaciar la tabla del ingeniero', () => {
     const storage = memoryStorage();
-    const engineer = roleRow('production_engineer', 'ingeniero.prod', 'RutaOptimal26!');
+    const engineer = roleRow('production_engineer', 'ingeniero', 'ingeniero');
     const data = { ...createFixtureSnapshot(), roleAccessSchema: 2 };
     data[ROLE_KEYS.production_engineer] = [engineer];
     saveSnapshot(data, storage);

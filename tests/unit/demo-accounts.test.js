@@ -8,12 +8,12 @@ import {
 import { CANONICAL_ROLES } from '../../src/domain/role-access.js';
 
 const EXPECTED_ACCOUNTS = [
-  { username: 'jefa.planta', password: 'ForjaPlanta26!', role: 'plant_manager' },
-  { username: 'planificador.ops', password: 'Calendario2026!', role: 'planner' },
-  { username: 'ingeniero.prod', password: 'RutaOptimal26!', role: 'production_engineer' },
-  { username: 'supervisor.linea', password: 'TurnoLinea26!', role: 'supervisor' },
-  { username: 'operador.planta', password: 'Estacion2026!', role: 'operator' },
-  { username: 'mantencion.mgr', password: 'TallerMaq26!', role: 'maintenance' },
+  { username: 'jefa', password: 'jefa', role: 'plant_manager' },
+  { username: 'planificador', password: 'planificador', role: 'planner' },
+  { username: 'ingeniero', password: 'ingeniero', role: 'production_engineer' },
+  { username: 'supervisor', password: 'supervisor', role: 'supervisor' },
+  { username: 'operador', password: 'operador', role: 'operator' },
+  { username: 'mantencion', password: 'mantencion', role: 'maintenance' },
 ];
 
 const EXPECTED_TABLES = {
@@ -82,8 +82,31 @@ describe('Cuentas de demostración por rol', () => {
       ]);
     }
     for (const expected of EXPECTED_ACCOUNTS) {
-      expect(authenticate(expected.username, expected.username)).toBeNull();
+      expect(authenticate(expected.username, 'incorrecta')).toBeNull();
       expect(authenticate(expected.username.toUpperCase(), 'incorrecta')).toBeNull();
+    }
+  });
+
+  it('entrega todos los roles vigentes cuando una cuenta figura en varias tablas', () => {
+    const roleUsers = JSON.parse(JSON.stringify(ROLE_USERS));
+    const extra = {
+      id: 'ru_extra_operador',
+      company_id: 'cmp_1',
+      username: 'operador',
+      password: 'operador',
+      created_at: '2026-01-01T00:00:00.000Z',
+    };
+    roleUsers.maintenance.push({ ...extra });
+    roleUsers.planner.push({ ...extra });
+
+    expect(authRoles(authenticate('OPERADOR', 'operador', roleUsers))).toEqual([
+      'planner',
+      'operator',
+      'maintenance',
+    ]);
+    expect(authenticate('operador', 'incorrecta', roleUsers)).toBeNull();
+    for (const expected of EXPECTED_ACCOUNTS) {
+      expect(ROLE_USERS[expected.role]).toHaveLength(1);
     }
   });
 
@@ -91,8 +114,8 @@ describe('Cuentas de demostración por rol', () => {
     for (const legacy of ['usuario', 'test', 'doble']) {
       expect(authenticate(legacy, legacy)).toBeNull();
     }
-    expect(authenticate('jefa.planta', 'forjaplanta26!')).toBeNull();
-    expect(authenticate('ingeniero.prod', 'RutaOptimal26')).toBeNull();
+    expect(authenticate('jefa', 'incorrecta')).toBeNull();
+    expect(authenticate('ingeniero', 'ingeniero!')).toBeNull();
     expect(authenticate('desconocido', 'desconocido')).toBeNull();
     expect(authenticate('', '')).toBeNull();
     expect(authenticate(null, null)).toBeNull();
@@ -102,13 +125,11 @@ describe('Cuentas de demostración por rol', () => {
     const changed = JSON.parse(JSON.stringify(ROLE_USERS));
     changed.production_engineer[0].password = 'ClaveIngeniero123';
 
-    expect(authenticate('ingeniero.prod', 'RutaOptimal26!', changed)).toBeNull();
-    expect(authRoles(authenticate('ingeniero.prod', 'ClaveIngeniero123', changed))).toEqual([
+    expect(authenticate('ingeniero', 'ingeniero', changed)).toBeNull();
+    expect(authRoles(authenticate('ingeniero', 'ClaveIngeniero123', changed))).toEqual([
       'production_engineer',
     ]);
-    expect(authRoles(authenticate('jefa.planta', 'ForjaPlanta26!', changed))).toEqual([
-      'plant_manager',
-    ]);
-    expect(ROLE_USERS.production_engineer[0].password).toBe('RutaOptimal26!');
+    expect(authRoles(authenticate('jefa', 'jefa', changed))).toEqual(['plant_manager']);
+    expect(ROLE_USERS.production_engineer[0].password).toBe('ingeniero');
   });
 });

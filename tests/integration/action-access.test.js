@@ -69,7 +69,7 @@ const PANELS = [
     mount: (store, role) =>
       RoleAccessPanel({
         currentRole: role,
-        username: role === 'plant_manager' ? 'jefa.planta' : 'operador.planta',
+        username: role === 'plant_manager' ? 'jefa' : 'operador',
         store,
         modules: [{ id: 'orders', label: 'Órdenes' }],
         initialTab: 'config',
@@ -106,6 +106,25 @@ function seededStore(role) {
   saveSnapshot(createFixtureSnapshot(), storage);
   const store = new ManufacturingStore({ storage });
   store.setSessionRole(role, role);
+  return { storage, store };
+}
+
+function storeWithAdditionalRole(username, role, session) {
+  const storage = memoryStorage();
+  const data = createFixtureSnapshot();
+  const key = `role_users_${role}`;
+  const source = Object.keys(data)
+    .filter((entry) => entry.startsWith('role_users_'))
+    .flatMap((entry) => data[entry])
+    .find((row) => row.username === username);
+  expect(source).toBeTruthy();
+  data[key].push({
+    ...source,
+    id: `ru_extra_${username}_${role}`,
+  });
+  saveSnapshot(data, storage);
+  const store = new ManufacturingStore({ storage });
+  store.setSessionRole(session.realRole, session);
   return { storage, store };
 }
 
@@ -299,7 +318,11 @@ describe('Permisos aplicados en el store', () => {
 
   it('la previsualización no amplía los permisos del rol autenticado', () => {
     const { storage, store } = seededStore('plant_manager');
-    store.setSessionRole('plant_manager', 'operator');
+    store.setSessionRole('plant_manager', {
+      assignedRoles: ['plant_manager'],
+      activeRole: 'plant_manager',
+      previewRole: 'operator',
+    });
     const onChange = vi.fn();
     store.addEventListener('change', onChange);
     expect(can('operator', 'roles.crear')).toBe(false);
@@ -316,6 +339,29 @@ describe('Permisos aplicados en el store', () => {
 
   it('permite mutaciones autorizadas por el rol de la sesión', () => {
     const { store } = seededStore('plant_manager');
+    expect(store.addRoleUser('planner', { username: 'nueva' })).toBeTruthy();
+    expect(store.rolesForUsername('nueva')).toEqual(['planner']);
+  });
+
+  it('evalúa el store contra el rol activo aunque la cuenta tenga otros asignados', () => {
+    const session = {
+      assignedRoles: ['plant_manager', 'operator'],
+      activeRole: 'operator',
+    };
+    const { storage, store } = storeWithAdditionalRole('jefa', 'operator', session);
+    const beforeSnapshot = storage.getItem(SNAPSHOT_KEY);
+
+    expect(can('operator', 'roles.crear')).toBe(false);
+    expect(store.addRoleUser('planner', { username: 'nueva' })).toMatchObject({
+      ok: false,
+      reason: 'permission-denied',
+    });
+    expect(storage.getItem(SNAPSHOT_KEY)).toBe(beforeSnapshot);
+
+    store.setSessionRole('plant_manager', {
+      assignedRoles: ['plant_manager', 'operator'],
+      activeRole: 'plant_manager',
+    });
     expect(store.addRoleUser('planner', { username: 'nueva' })).toBeTruthy();
     expect(store.rolesForUsername('nueva')).toEqual(['planner']);
   });

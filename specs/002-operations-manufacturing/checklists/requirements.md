@@ -26,7 +26,7 @@
 
 - [x] Todos los requisitos funcionales tienen criterios de aceptación claros (FR-09/FR-13/FR-14 → AC-34, AC-41, AC-47..AC-52, AC-82..AC-90, AC-117..AC-118, AC-127..AC-132; FR-22/FR-23 → AC-07, AC-129..AC-130; FR-15 → AC-53..AC-62, AC-79..AC-81, AC-91..AC-95, AC-112..AC-116; FR-17 → AC-67..AC-75, AC-96..AC-102, AC-104..AC-111; FR-20 → AC-104..AC-119; FR-21 → AC-120..AC-126, AC-133..AC-135)
 - [x] Los escenarios de usuario cubren los flujos principales (US-01 a US-15 y US-16 de datos semilla)
-- [ ] La funcionalidad cumple los resultados medibles definidos en las Métricas de Éxito (SC-21 a SC-29 para la ampliación, SC-30 a SC-34 para el dataset semilla y SC-35 a SC-39 para permisos, login, volumen y alcance; pendiente de implementación)
+- [x] La funcionalidad cumple los resultados medibles definidos en las Métricas de Éxito (SC-21 a SC-29 para la ampliación, SC-30 a SC-34 para el dataset semilla y SC-35 a SC-39 para permisos, login, volumen y alcance; implementado y verificado)
 - [x] No hay filtración de detalles de implementación no resueltos (las referencias técnicas son restricciones de conservación acordadas, no soluciones propuestas)
 
 ## Notas

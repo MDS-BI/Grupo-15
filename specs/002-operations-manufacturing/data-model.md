@@ -445,7 +445,7 @@ Rol funcional: **umbral crítico** por indicador de planta. Alimenta las alarmas
 
 ### 3.22 `role_permissions` — Manufactura (configuración local, US-08)
 
-Rol funcional: **matriz rol×módulo×acción** definida en FR-22. La UI oculta las celdas `—` y el store las rechaza antes de persistir; el rol se resuelve únicamente en el login.
+Rol funcional: **matriz rol×módulo×acción** definida en FR-22. La UI oculta las celdas `—` y el store las rechaza antes de persistir; el conjunto de roles se resuelve en el login y el rol activo se elige entre los asignados.
 
 | Columna | Tipo | PK/FK | Nullable | Restricciones |
 |---|---|---|---|---|
@@ -461,7 +461,7 @@ Rol funcional: **matriz rol×módulo×acción** definida en FR-22. La UI oculta 
 - `(company_id, role, module, action)` es único; la matriz completa se reproduce en la sección FR-22 de `spec.md`.
 - `plant_manager` permite todas las acciones; solo `plant_manager` y `planner` pueden `create`/`edit`/`approve_close` en `orders`; solo `plant_manager` y `maintenance` pueden `approve_close` en `maintenance`; `operator` solo `view`/`create` en `operator` y `view`/`create` de incidentes en `maintenance`; `production_engineer` puede `create`/`edit` en `bom` y `line_balance`.
 - `configure_thresholds` solo es `true` para `plant_manager` en `dashboard`; `roles` solo es accesible para `plant_manager`.
-- La matriz no depende de un control de cambio de rol: "Ver como" solo previsualiza y no amplía permisos; cada mutación se valida contra el rol autenticado y, si hay previsualización, contra la intersección con el rol previsualizado.
+- La matriz no depende de controles de rol dentro de paneles ni tarjetas: el cambio entre roles asignados ocurre solo en el menú de usuario superior; "Ver como" solo previsualiza y no amplía permisos. Cada mutación se valida contra el rol activo y, si hay previsualización, contra la intersección con el rol previsualizado.
 
 ### 3.23 `role_users_plant_manager` — Identidades demo (US-12)
 
@@ -471,8 +471,8 @@ Rol funcional: **cuenta demo del rol Jefa de Planta (`plant_manager`, administra
 |---|---|---|---|---|
 | id | uuid | PK | No | — |
 | company_id | uuid | FK → companies.id | No | — |
-| username | string | — | No | minúsculas, único en esta tabla; demo: `jefa.planta` |
-| password | string | — | No | demo: `ForjaPlanta26!`; actualizable con `changeUserPassword` |
+| username | string | — | No | minúsculas, único en esta tabla; demo: `jefa` |
+| password | string | — | No | demo: `jefa`; actualizable con `changeUserPassword` |
 | display_name | string | — | Sí | demo: `Bárbara Ilicura Sotomayor` |
 | module_home | string | — | Sí | demo: `plant` (`#/plant`) |
 | created_at | timestamp | — | No | — |
@@ -485,8 +485,8 @@ Rol funcional: **cuenta demo del rol Supervisor de Línea (`supervisor`)**.
 |---|---|---|---|---|
 | id | uuid | PK | No | — |
 | company_id | uuid | FK → companies.id | No | — |
-| username | string | — | No | minúsculas, único en esta tabla; demo: `supervisor.linea` |
-| password | string | — | No | demo: `TurnoLinea26!`; actualizable con `changeUserPassword` |
+| username | string | — | No | minúsculas, único en esta tabla; demo: `supervisor` |
+| password | string | — | No | demo: `supervisor`; actualizable con `changeUserPassword` |
 | display_name | string | — | Sí | demo: `Cristóbal Zermeño Aravena` |
 | module_home | string | — | Sí | demo: `supervision` (`#/supervision`) |
 | created_at | timestamp | — | No | — |
@@ -499,8 +499,8 @@ Rol funcional: **cuenta demo del rol Planificador (`planner`)**.
 |---|---|---|---|---|
 | id | uuid | PK | No | — |
 | company_id | uuid | FK → companies.id | No | — |
-| username | string | — | No | minúsculas, único en esta tabla; demo: `planificador.ops` |
-| password | string | — | No | demo: `Calendario2026!`; actualizable con `changeUserPassword` |
+| username | string | — | No | minúsculas, único en esta tabla; demo: `planificador` |
+| password | string | — | No | demo: `planificador`; actualizable con `changeUserPassword` |
 | display_name | string | — | Sí | demo: `Marisol Antihuala Cárcamo` |
 | module_home | string | — | Sí | demo: `scheduling` (`#/scheduling`) |
 | created_at | timestamp | — | No | — |
@@ -513,8 +513,8 @@ Rol funcional: **cuenta demo del rol Operador (`operator`)**. Etiqueta visible c
 |---|---|---|---|---|
 | id | uuid | PK | No | — |
 | company_id | uuid | FK → companies.id | No | — |
-| username | string | — | No | minúsculas, único en esta tabla; demo: `operador.planta` |
-| password | string | — | No | demo: `Estacion2026!`; actualizable con `changeUserPassword` |
+| username | string | — | No | minúsculas, único en esta tabla; demo: `operador` |
+| password | string | — | No | demo: `operador`; actualizable con `changeUserPassword` |
 | display_name | string | — | Sí | demo: `Yanis Cheuquemán Linco` |
 | module_home | string | — | Sí | demo: `operator` (`#/operator`) |
 | created_at | timestamp | — | No | — |
@@ -527,8 +527,8 @@ Rol funcional: **cuenta demo del rol Encargado de Mantenimiento (`maintenance`)*
 |---|---|---|---|---|
 | id | uuid | PK | No | — |
 | company_id | uuid | FK → companies.id | No | — |
-| username | string | — | No | minúsculas, único en esta tabla; demo: `mantencion.mgr` |
-| password | string | — | No | demo: `TallerMaq26!`; actualizable con `changeUserPassword` |
+| username | string | — | No | minúsculas, único en esta tabla; demo: `mantencion` |
+| password | string | — | No | demo: `mantencion`; actualizable con `changeUserPassword` |
 | display_name | string | — | Sí | demo: `Ruperto Espinoza Gaete`; visible solo para `maintenance` y `plant_manager` |
 | module_home | string | — | Sí | demo: `maintenance` (`#/maintenance`) |
 | created_at | timestamp | — | No | — |
@@ -541,26 +541,28 @@ Rol funcional: **cuenta demo del rol Ingeniero de Producción (`production_engin
 |---|---|---|---|---|
 | id | uuid | PK | No | — |
 | company_id | uuid | FK → companies.id | No | — |
-| username | string | — | No | minúsculas, único en esta tabla; demo: `ingeniero.prod` |
-| password | string | — | No | demo: `RutaOptimal26!`; actualizable con `changeUserPassword` |
+| username | string | — | No | minúsculas, único en esta tabla; demo: `ingeniero` |
+| password | string | — | No | demo: `ingeniero`; actualizable con `changeUserPassword` |
 | display_name | string | — | Sí | demo: `Efraín Troncoso Bustamante` |
 | module_home | string | — | Sí | demo: `line-balance` (`#/line-balance`) |
 | created_at | timestamp | — | No | — |
 
 **Reglas de las seis tablas de roles (AC-47 a AC-52, AC-82 a AC-90, AC-117 a AC-118, AC-127 a AC-132)**
-- Cada cuenta demo existe en una sola tabla; las cuentas `usuario`, `test` y `doble` no existen. Las seis credenciales demo son:
-  - `jefa.planta` / `ForjaPlanta26!` / `Bárbara Ilicura Sotomayor` / `#/plant`
-  - `planificador.ops` / `Calendario2026!` / `Marisol Antihuala Cárcamo` / `#/scheduling`
-  - `ingeniero.prod` / `RutaOptimal26!` / `Efraín Troncoso Bustamante` / `#/line-balance`
-  - `supervisor.linea` / `TurnoLinea26!` / `Cristóbal Zermeño Aravena` / `#/supervision`
-  - `operador.planta` / `Estacion2026!` / `Yanis Cheuquemán Linco` / `#/operator`
-  - `mantencion.mgr` / `TallerMaq26!` / `Ruperto Espinoza Gaete` / `#/maintenance`
-- `authenticate` busca la cuenta en la tabla de su único rol, valida la contraseña vigente (inicial o cambiada) y persiste `erp.manufacturing.role` con ese rol; no une roles ni deriva roles de otras tablas.
+- Cada cuenta demo arranca en una sola tabla; la Jefa puede inscribirla en otras y las cuentas `usuario`, `test` y `doble` no existen. Las seis credenciales iniciales tienen usuario y contraseña idénticos:
+  - `jefa` / `jefa` / `Bárbara Ilicura Sotomayor` / `#/plant`
+  - `planificador` / `planificador` / `Marisol Antihuala Cárcamo` / `#/scheduling`
+  - `ingeniero` / `ingeniero` / `Efraín Troncoso Bustamante` / `#/line-balance`
+  - `supervisor` / `supervisor` / `Cristóbal Zermeño Aravena` / `#/supervision`
+  - `operador` / `operador` / `Yanis Cheuquemán Linco` / `#/operator`
+  - `mantencion` / `mantencion` / `Ruperto Espinoza Gaete` / `#/maintenance`
+- `rolesForUsername(roleUsers, username)` normaliza el usuario a minúsculas y usa `CANONICAL_ROLES.filter(...)` para recolectar **todos** los roles de las seis tablas en orden canónico, con un máximo de una fila por tabla y `[]` para entradas vacías o inexistentes.
+- `authenticate` valida la contraseña vigente (inicial o cambiada) en cualquiera de las tablas y devuelve todos los roles resolutos; el login activa el primero asignado o el rol persistido en `erp.manufacturing.role` si pertenece a esa lista.
 - `addRoleUser(role, { username })` crea, si falta, una fila en una sola tabla con `password = username`, `company_id = 'cmp_1'`, `id` prefijado `ru` y `created_at` ISO; deduplica por `username` dentro de esa tabla y persiste en `erp.manufacturing.v2`.
+- `assignRoleToUser(username, role)` agrega una fila a la tabla indicada para una cuenta existente, usa la credencial ya vigente, rechaza roles duplicados y persiste en `erp.manufacturing.v2`; el formulario "Asignar rol adicional" confirma con `showToast`.
 - `createUserWithRoles(username, roles)` (alta multi-rol, AC-117/AC-118) normaliza el usuario a minúsculas, conserva como máximo los seis roles canónicos únicos e ignora duplicados o valores inválidos, crea una fila por cada tabla seleccionada con contraseña inicial igual al `username`, persiste una sola vez y emite `change`; el formulario vuelve a una sola fila de rol tras el toast de confirmación.
 - `removeRoleUser(role, username)` (baja confirmada, AC-88) normaliza el usuario, elimina únicamente la fila de la tabla indicada, persiste y emite `change`. Devuelve `{ ok: true, role, username, removed }` o `{ ok: false, reason }` con `invalid-input`, `user-not-found` o `last-plant-manager`; este último motivo impide dejar `role_users_plant_manager` vacía y no muta ninguna tabla. Cancelar o cerrar `ConfirmDialog.js` tampoco muta el snapshot.
 - `changeUserPassword(username, currentPassword, newPassword)` (AC-90) normaliza el usuario, exige contraseña actual válida y nueva no vacía (después de recortar espacios), actualiza `password` en **todas** las tablas donde aparezca el usuario, persiste y emite un solo `change`. Ante usuario inexistente, contraseña actual inválida o nueva vacía devuelve `{ ok: false, reason }` con `user-not-found`, `invalid-current-password` o `empty-password` sin mutar datos. El cambio es válido para cualquier rol activo y se conserva tras logout y recarga.
-- No existe control de cambio de rol en la cabecera ni en los paneles: el módulo activo se resuelve con `MODULE_ACCESS[authenticatedRole]`; solo `plant_manager` puede iniciar "Ver como" desde el menú de usuario como previsualización temporal.
+- Con dos o más roles asignados, el único control de cambio está en el menú de usuario superior, junto a "Cerrar sesión"; no hay controles de cambio en paneles, módulos ni tarjetas. El módulo activo se resuelve con `MODULE_ACCESS[activeRole]`; solo `plant_manager` puede iniciar "Ver como" desde ese menú como previsualización temporal sin persistir el rol activo ni ampliar permisos.
 - `MODULE_ACCESS` (AC-51): `production_engineer` accede a `dashboard`, `bom`, `line-balance` y `plant` solo lectura; supervisor pierde `orders`; operator queda exactamente `['operator', 'scheduling']` y en scheduling solo ve el Calendario Mensual sin pestaña “Listado”; maintenance queda exactamente `['maintenance', 'scheduling']` y su “Listado” muestra “Mantenimientos activos”; `roles` solo para `plant_manager`.
 - Los nombres de `hr_employees` son visibles solo para `supervisor` y `plant_manager`; los demás roles ven iniciales o “[Rol]”. Los nombres de técnicos son visibles solo para `maintenance` y `plant_manager`; los demás ven máquina + duración.
 - Las tablas se restauran con `resetDemoData()` y se persisten en `erp.manufacturing.v2`; la restauración reconstruye las credenciales iniciales y el dataset completo de la sección **Datos de demostración** de `spec.md` con fechas relativas.
@@ -646,7 +648,7 @@ Rol funcional: **pre carga de estaciones/máquinas derivada de BOM/ruta** y dota
 | companies → threshold_settings | 1:N | configuración de umbrales por empresa (US-08) |
 | companies → role_permissions | 1:N | matriz rol×módulo×acción vigente por empresa (FR-22) |
 | companies → role_users_* (seis tablas) | 1:N por tabla | identidades demo separadas por rol (US-12) |
-| role_users_* → rol autenticado | 1:1 lógico | cada cuenta demo resuelve un único rol en el login; no hay unión de roles |
+| role_users_* → rol resuelto | N:1 lógico | una cuenta puede pertenecer a varias tablas y resuelve varios roles; el rol activo se elige entre ellos |
 | production_orders → order_stations | 1:N | estaciones derivadas y dotación editable por orden (US-14) |
 | work_centers → order_stations | 1:N | una estación/máquina aparece en muchas órdenes |
 | hr_employees → order_stations (`operator_ext_hr_employee_ids`) | 1:N (puente de solo lectura) | operadores asignados por estación y orden |
@@ -714,12 +716,12 @@ erDiagram
 
     companies ||--o{ threshold_settings : "configures"
     companies ||--o{ role_permissions : "grants"
-    companies ||--o{ role_users_plant_manager : "authenticates"
-    companies ||--o{ role_users_planner : "authenticates"
-    companies ||--o{ role_users_production_engineer : "authenticates"
-    companies ||--o{ role_users_supervisor : "authenticates"
-    companies ||--o{ role_users_operator : "authenticates"
-    companies ||--o{ role_users_maintenance : "authenticates"
+    companies ||--o{ role_users_plant_manager : "has_role_member"
+    companies ||--o{ role_users_planner : "has_role_member"
+    companies ||--o{ role_users_production_engineer : "has_role_member"
+    companies ||--o{ role_users_supervisor : "has_role_member"
+    companies ||--o{ role_users_operator : "has_role_member"
+    companies ||--o{ role_users_maintenance : "has_role_member"
 
     companies {
         uuid id PK
@@ -988,6 +990,8 @@ erDiagram
         timestamp updated_at
     }
 ```
+
+Las seis relaciones `has_role_member` no son excluyentes: un mismo `username` puede figurar en varias tablas, `rolesForUsername()` resuelve el conjunto completo y el rol activo se elige entre esos roles desde el menú superior.
 
 ---
 

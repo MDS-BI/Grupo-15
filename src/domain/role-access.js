@@ -11,10 +11,9 @@ function normalizeUsername(username) {
 export function rolesForUsername(roleUsers, username) {
   const normalized = normalizeUsername(username);
   if (!normalized) return [];
-  const role = CANONICAL_ROLES.find((entry) =>
+  return CANONICAL_ROLES.filter((entry) =>
     (roleUsers?.[entry] ?? []).some((row) => row.username === normalized),
   );
-  return role ? [role] : [];
 }
 
 export function modulesForRoles(roles = []) {

@@ -22,7 +22,7 @@ import { ChangePasswordDialog } from './components/ChangePasswordDialog.js';
 import { icon } from './components/icons.js';
 import { mountToastRegion, showToast } from './components/Toast.js';
 import { authenticate, DEMO_ACCOUNTS } from './data/fixtures/demo-accounts.js';
-import { CANONICAL_ROLES } from './domain/role-access.js';
+import { CANONICAL_ROLES, roleChangeMessage } from './domain/role-access.js';
 import {
   DEFAULT_ROLE,
   MODULE_GROUPS,
@@ -101,7 +101,6 @@ const MODULES = [
         store,
         modules: context.modules,
         initialTab: context.roleTab,
-        onRoleChange: context.onRoleChange,
       }),
   },
 ];
@@ -110,10 +109,11 @@ const state = {
   active: 'dashboard',
   username: null,
   assignedRoles: [],
-  roleOptions: [],
   realRole: null,
+  activeRole: null,
+  previewRole: null,
   role: DEFAULT_ROLE,
-  roleTab: 'roles',
+  roleTab: 'config',
   screen: 'login',
   drawerOpen: false,
   userMenuOpen: false,
@@ -121,8 +121,13 @@ const state = {
   loadingLogin: false,
 };
 
-function roleChoicesFor(realRole, assignedRoles) {
-  return realRole === 'plant_manager' ? [...CANONICAL_ROLES] : [...assignedRoles];
+function syncSession() {
+  state.role = state.previewRole ?? state.activeRole ?? DEFAULT_ROLE;
+  store.setSessionRole(state.realRole ?? state.activeRole ?? DEFAULT_ROLE, {
+    assignedRoles: state.assignedRoles,
+    activeRole: state.activeRole ?? DEFAULT_ROLE,
+    previewRole: state.previewRole,
+  });
 }
 
 function loadRole() {
@@ -130,26 +135,27 @@ function loadRole() {
     const raw = globalThis.localStorage?.getItem(ROLE_STORAGE_KEY);
     if (!raw) return null;
     const [first, second] = raw.split('|');
-    const storedRoles = store.rolesForUsername(first);
-    if (storedRoles.length) {
-      const primary = storedRoles[0];
+    const username = first.trim().toLowerCase();
+    const assignedRoles = store.rolesForUsername(username);
+    if (assignedRoles.length) {
+      const realRole = assignedRoles[0];
       return {
-        username: first.trim().toLowerCase(),
-        assignedRoles: storedRoles,
-        roleOptions: roleChoicesFor(primary, storedRoles),
-        realRole: primary,
-        role: roleChoicesFor(primary, storedRoles).includes(second) ? second : primary,
+        username,
+        assignedRoles,
+        realRole,
+        activeRole: assignedRoles.includes(second) ? second : realRole,
+        previewRole: null,
       };
     }
     const legacyRole = normalizeRole(second || first);
     const account = DEMO_ACCOUNTS.find((entry) => entry.roles.includes(legacyRole));
-    const assignedRoles = account?.roles ?? [legacyRole];
+    const legacyAssignedRoles = account?.roles ?? [legacyRole];
     return {
       username: account?.username ?? null,
-      assignedRoles,
-      roleOptions: roleChoicesFor(legacyRole, assignedRoles),
+      assignedRoles: legacyAssignedRoles,
       realRole: legacyRole,
-      role: legacyRole,
+      activeRole: legacyRole,
+      previewRole: null,
     };
   } catch {
     return null;
@@ -160,7 +166,7 @@ function persistRole() {
   try {
     globalThis.localStorage?.setItem(
       ROLE_STORAGE_KEY,
-      `${state.username ?? state.realRole}|${state.role}`,
+      `${state.username ?? state.realRole}|${state.activeRole}`,
     );
   } catch {
     /* almacenamiento no disponible: los roles duran la sesión */
@@ -175,8 +181,9 @@ function forgetRole() {
   }
   state.username = null;
   state.assignedRoles = [];
-  state.roleOptions = [];
   state.realRole = null;
+  state.activeRole = null;
+  state.previewRole = null;
   state.role = DEFAULT_ROLE;
   state.roleTab = 'roles';
   state.active = 'dashboard';
@@ -184,7 +191,7 @@ function forgetRole() {
   state.userMenuOpen = false;
   state.showPassword = false;
   state.loadingLogin = false;
-  store.setSessionRole(DEFAULT_ROLE, DEFAULT_ROLE);
+  syncSession();
   if (state.loginTimer) {
     globalThis.clearTimeout(state.loginTimer);
     state.loginTimer = null;
@@ -194,10 +201,10 @@ function forgetRole() {
 function routeFromHash() {
   const hash = globalThis.location?.hash || '';
   const value = hash.replace(/^#\/?/, '').split('?')[0];
-  if (value === 'admin-roles') return { moduleId: 'roles', roleTab: 'roles' };
+  if (value === 'admin-roles') return { moduleId: 'roles', roleTab: 'config' };
   return {
     moduleId: MODULES.some((module) => module.id === value) ? value : null,
-    roleTab: 'roles',
+    roleTab: value === 'roles' ? 'config' : 'roles',
   };
 }
 
@@ -215,7 +222,7 @@ function syncHash(moduleId, replace = false) {
 function navigateTo(moduleId) {
   if (!isModuleAllowed(state.role, moduleId)) return;
   state.active = moduleId;
-  state.roleTab = 'roles';
+  state.roleTab = moduleId === 'roles' ? 'config' : 'roles';
   state.screen = 'app';
   state.drawerOpen = false;
   state.userMenuOpen = false;
@@ -230,19 +237,18 @@ function handleLocationChange({ render = true } = {}) {
     route.moduleId && isModuleAllowed(state.role, route.moduleId)
       ? route.moduleId
       : homeModuleForRole(state.role);
-  state.roleTab = 'roles';
+  state.roleTab = route.roleTab;
   syncHash(state.active, true);
   state.screen = 'app';
   if (render) renderApp();
 }
 
-function selectEffectiveRole(role, { goHome = false } = {}) {
-  if (!state.roleOptions.includes(role)) return;
-  state.role = role;
-  store.setSessionRole(state.realRole, state.role);
-  persistRole();
-  if (state.roleTab === 'config' && !isModuleAllowed(role, 'admin-roles')) state.roleTab = 'roles';
-
+function applyRoleChange({ goHome = false, persist = true } = {}) {
+  syncSession();
+  if (persist) persistRole();
+  if (state.roleTab === 'config' && !isModuleAllowed(state.role, 'admin-roles')) {
+    state.roleTab = 'roles';
+  }
   if (goHome) state.active = homeModuleForRole(state.role);
   else if (!isModuleAllowed(state.role, state.active)) state.active = homeModuleForRole(state.role);
 
@@ -252,23 +258,59 @@ function selectEffectiveRole(role, { goHome = false } = {}) {
   renderApp();
 }
 
+function selectAssignedRole(role) {
+  if (state.assignedRoles.length < 2 || !state.assignedRoles.includes(role)) return;
+  state.activeRole = role;
+  state.previewRole = null;
+  applyRoleChange({ goHome: true });
+}
+
+async function requestPreviewRole(role) {
+  if (state.realRole !== 'plant_manager' || !CANONICAL_ROLES.includes(role)) return;
+  const previous = state.previewRole;
+  if (role === (previous ?? state.activeRole)) {
+    state.userMenuOpen = false;
+    renderShell();
+    return;
+  }
+  const confirmed = await confirmDialog({
+    title: 'Ver como',
+    message: roleChangeMessage(role),
+    confirmLabel: 'Ver como',
+  });
+  if (!confirmed) {
+    state.previewRole = previous;
+    state.userMenuOpen = false;
+    renderShell();
+    return;
+  }
+  state.previewRole = role;
+  applyRoleChange({ persist: false });
+}
+
+function restoreRole() {
+  if (!state.previewRole) return;
+  state.previewRole = null;
+  applyRoleChange({ goHome: true, persist: false });
+}
+
 function login(roles, username) {
   state.username = String(username ?? '')
     .trim()
     .toLowerCase();
-  state.assignedRoles = roles;
-  state.realRole = roles[0] ?? DEFAULT_ROLE;
-  state.roleOptions = roleChoicesFor(state.realRole, roles);
-  state.role = state.realRole;
-  store.setSessionRole(state.realRole, state.role);
+  state.assignedRoles = [...new Set(roles)];
+  state.realRole = state.assignedRoles[0] ?? DEFAULT_ROLE;
+  state.activeRole = state.realRole;
+  state.previewRole = null;
   state.roleTab = 'roles';
-  state.active = homeModuleForRole(state.role);
+  state.active = homeModuleForRole(state.realRole);
   state.screen = 'app';
   state.drawerOpen = false;
   state.userMenuOpen = false;
   state.showPassword = false;
   state.loadingLogin = false;
   state.loginTimer = null;
+  syncSession();
   persistRole();
   syncHash(state.active, true);
   renderApp();
@@ -332,7 +374,7 @@ function visibleModules() {
 }
 
 function sidebarModules() {
-  return visibleModules().filter((module) => module.id !== 'roles');
+  return visibleModules();
 }
 
 function monogram(name) {
@@ -430,29 +472,47 @@ function sidebarButtons() {
   }).join('');
 }
 
-function roleOptions() {
-  return state.roleOptions
+function roleOptionMarkup(roles, selected) {
+  return roles
     .map(
       (role) =>
-        `<option value="${role}" ${role === state.role ? 'selected' : ''}>${escapeHtml(ROLE_LABELS[role])}</option>`,
+        `<option value="${role}" ${role === selected ? 'selected' : ''}>${escapeHtml(ROLE_LABELS[role])}</option>`,
     )
     .join('');
 }
 
 function userMenu() {
-  const canResetDemo = state.realRole === 'plant_manager' && state.role === state.realRole;
-  const switcher =
-    state.roleOptions.length > 1
+  const canResetDemo =
+    state.realRole === 'plant_manager' && state.activeRole === state.realRole && !state.previewRole;
+  const assignedSwitcher =
+    state.assignedRoles.length > 1
       ? `<div class="user-menu__group">
-        <p class="user-menu__label" id="view-as-label">Ver como</p>
-        <label class="user-menu__select" aria-labelledby="view-as-label">
-          <span class="sr-only">Seleccionar rol de usuario</span>
-          <select data-role="preview-role" aria-label="Seleccionar rol de usuario">
-            ${roleOptions()}
+        <p class="user-menu__label" id="assigned-role-label">Cambiar rol</p>
+        <label class="user-menu__select" aria-labelledby="assigned-role-label">
+          <span class="sr-only">Cambiar entre tus roles asignados</span>
+          <select data-role="assigned-role" aria-label="Cambiar entre tus roles asignados">
+            ${roleOptionMarkup(state.assignedRoles, state.activeRole)}
           </select>
         </label>
       </div>`
       : '';
+  const previewSwitcher =
+    state.realRole === 'plant_manager'
+      ? `<div class="user-menu__group">
+        <p class="user-menu__label" id="preview-role-label">Ver como</p>
+        <label class="user-menu__select" aria-labelledby="preview-role-label">
+          <span class="sr-only">Seleccionar rol de usuario</span>
+          <select data-role="preview-role" aria-label="Seleccionar rol de usuario">
+            ${roleOptionMarkup(CANONICAL_ROLES, state.role)}
+          </select>
+        </label>
+      </div>`
+      : '';
+  const restore = state.previewRole
+    ? `<button type="button" class="user-menu__item" data-role="restore-role" role="menuitem">
+        ${icon('refresh')}<span>Volver a mi rol</span>
+      </button>`
+    : '';
   return `
     <div class="user-menu" data-role="user-menu">
       <button type="button" class="user-menu__trigger" data-role="user-menu-toggle"
@@ -466,7 +526,9 @@ function userMenu() {
         state.userMenuOpen
           ? `<div class="user-menu__panel" role="menu" aria-label="Menú de usuario">
         <p class="user-menu__current"><span>Rol efectivo</span><strong>${escapeHtml(ROLE_LABELS[state.role])}</strong></p>
-        ${switcher}
+        ${previewSwitcher}
+        ${restore}
+        ${assignedSwitcher}
         ${
           canResetDemo
             ? `<button type="button" class="user-menu__item" data-reset-demo role="menuitem">
@@ -489,7 +551,7 @@ function userMenu() {
 function renderShell() {
   const app = document.getElementById('app');
   const activeModule = MODULES.find((module) => module.id === state.active);
-  const viewingAs = state.role !== state.realRole;
+  const viewingAs = Boolean(state.previewRole) && state.previewRole !== state.activeRole;
   app.innerHTML = `
     <div class="shell">
       <header class="topbar">
@@ -538,14 +600,22 @@ function renderShell() {
     state.drawerOpen = false;
     renderShell();
     const focusTarget = state.userMenuOpen
-      ? app.querySelector('[data-role="preview-role"], [data-reset-demo], [data-logout]')
+      ? app.querySelector(
+          '[data-role="restore-role"], [data-role="preview-role"], [data-role="assigned-role"], [data-reset-demo], [data-logout]',
+        )
       : app.querySelector('[data-role="user-menu-toggle"]');
     focusTarget?.focus();
   });
 
-  app.querySelector('[data-role="preview-role"]')?.addEventListener('change', (event) => {
-    selectEffectiveRole(event.target.value);
+  app.querySelector('[data-role="assigned-role"]')?.addEventListener('change', (event) => {
+    selectAssignedRole(event.target.value);
   });
+
+  app.querySelector('[data-role="preview-role"]')?.addEventListener('change', (event) => {
+    requestPreviewRole(event.target.value);
+  });
+
+  app.querySelector('[data-role="restore-role"]')?.addEventListener('click', restoreRole);
 
   app.querySelectorAll('[data-module]').forEach((btn) => {
     btn.addEventListener('click', () => navigateTo(btn.getAttribute('data-module')));
@@ -581,7 +651,6 @@ function renderContent() {
       username: state.username,
       modules: MODULES,
       roleTab: state.roleTab,
-      onRoleChange: (role) => selectEffectiveRole(role),
       onNavigate: navigateTo,
     }),
   );
@@ -618,10 +687,10 @@ const saved = loadRole();
 if (saved) {
   state.username = saved.username;
   state.assignedRoles = saved.assignedRoles;
-  state.roleOptions = saved.roleOptions;
   state.realRole = saved.realRole;
-  state.role = saved.role;
-  store.setSessionRole(state.realRole, state.role);
+  state.activeRole = saved.activeRole;
+  state.previewRole = saved.previewRole;
+  syncSession();
   state.roleTab = 'roles';
   state.active = homeModuleForRole(state.role);
   state.screen = 'app';

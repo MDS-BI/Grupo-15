@@ -1,15 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, ROLE_ORDER } from '../../src/domain/access-control.js';
-import { SNAPSHOT_KEY } from '../../src/data/persistence.js';
+import { createFixtureSnapshot, SNAPSHOT_KEY, saveSnapshot } from '../../src/data/persistence.js';
+import { ROLE_USER_COLLECTION_KEYS } from '../../src/data/fixtures/demo-accounts.js';
 
 const CREDENTIALS = {
-  plant_manager: ['jefa.planta', 'ForjaPlanta26!'],
-  planner: ['planificador.ops', 'Calendario2026!'],
-  production_engineer: ['ingeniero.prod', 'RutaOptimal26!'],
-  supervisor: ['supervisor.linea', 'TurnoLinea26!'],
-  operator: ['operador.planta', 'Estacion2026!'],
-  maintenance: ['mantencion.mgr', 'TallerMaq26!'],
+  plant_manager: ['jefa', 'jefa'],
+  planner: ['planificador', 'planificador'],
+  production_engineer: ['ingeniero', 'ingeniero'],
+  supervisor: ['supervisor', 'supervisor'],
+  operator: ['operador', 'operador'],
+  maintenance: ['mantencion', 'mantencion'],
 };
 
 const HOME = {
@@ -60,6 +61,27 @@ function expectStoredRole(username, role) {
   const raw = storedRole();
   expect(raw).toContain(username);
   expect(raw).toContain(role);
+}
+
+function seedAdditionalRole(username, role) {
+  const data = createFixtureSnapshot();
+  const source = Object.values(ROLE_USER_COLLECTION_KEYS)
+    .flatMap((key) => data[key])
+    .find((row) => row.username === username);
+  expect(source).toBeTruthy();
+  data[ROLE_USER_COLLECTION_KEYS[role]].push({
+    ...source,
+    id: `ru_extra_${username}_${role}`,
+    username,
+  });
+  saveSnapshot(data, globalThis.localStorage);
+}
+
+function changeRoleSelect(role, selector = '[data-role="assigned-role"]') {
+  const select = document.querySelector(selector);
+  expect(select).toBeTruthy();
+  select.value = role;
+  select.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
 }
 
 function installDom(stored = {}) {
@@ -151,7 +173,7 @@ describe('Ingreso genérico y cuenta única', () => {
 
   it('muestra un error genérico con contraseña incorrecta', async () => {
     await boot();
-    submitLogin('jefa.planta', 'incorrecta');
+    submitLogin('jefa', 'incorrecta');
 
     const error = document.querySelector('[data-role="login-error"]');
 
@@ -168,7 +190,11 @@ describe('Ingreso genérico y cuenta única', () => {
       const [hash, label] = HOME[role];
       expect(globalThis.location.hash).toBe(hash);
       expect(document.querySelector('[data-role="breadcrumb"] strong').textContent).toBe(label);
-      expect(document.querySelector('[data-module="roles"]')).toBeNull();
+      if (role === 'plant_manager') {
+        expect(document.querySelector('[data-module="roles"]')).toBeTruthy();
+      } else {
+        expect(document.querySelector('[data-module="roles"]')).toBeNull();
+      }
       expectStoredRole(username, role);
 
       openUserMenu();
@@ -210,29 +236,147 @@ describe('Navegación, "Ver como" y páginas de roles', () => {
     expect(document.querySelector('[data-role="role-select"]')).toBeNull();
   });
 
+  it('cambia entre roles asignados solo desde el menú superior y persiste el activo', async () => {
+    seedAdditionalRole('jefa', 'operator');
+    await boot();
+    await enter(...CREDENTIALS.plant_manager);
+
+    expect(document.querySelector('[data-module="roles"]')).toBeTruthy();
+    openUserMenu();
+    const assigned = document.querySelector('[data-role="assigned-role"]');
+    expect([...assigned.options].map((option) => option.value)).toEqual([
+      'plant_manager',
+      'operator',
+    ]);
+
+    changeRoleSelect('operator');
+    await vi.waitFor(() => expect(globalThis.location.hash).toBe('#/operator'));
+    expect(document.querySelector('[data-module="roles"]')).toBeNull();
+    expect(document.querySelector('[data-role="viewing-as"]')).toBeNull();
+    expectStoredRole('jefa', 'operator');
+
+    goToHash('#/roles');
+    expect(globalThis.location.hash).toBe('#/operator');
+    expect(document.querySelectorAll('[data-role-card]')).toHaveLength(0);
+
+    openUserMenu();
+    changeRoleSelect('plant_manager');
+    await vi.waitFor(() => expect(globalThis.location.hash).toBe('#/plant'));
+    expect(document.querySelector('[data-module="roles"]')).toBeTruthy();
+  });
+
+  it('restaura el rol activo persistido tras recargar la página', async () => {
+    seedAdditionalRole('jefa', 'operator');
+    await boot();
+    await enter(...CREDENTIALS.plant_manager);
+    openUserMenu();
+    changeRoleSelect('operator');
+    await vi.waitFor(() => expect(globalThis.location.hash).toBe('#/operator'));
+
+    reloadWithStoredData();
+    await boot();
+
+    expect(currentRoleLabel()).toBe('Operador');
+    expect(globalThis.location.hash).toBe('#/operator');
+    expect(document.querySelector('[data-module="roles"]')).toBeNull();
+    openUserMenu();
+    expect(document.querySelector('[data-role="assigned-role"]').value).toBe('operator');
+  });
+
+  it('aplica "Ver como" con confirmación y permite volver al rol propio', async () => {
+    await boot();
+    await enter(...CREDENTIALS.plant_manager);
+    openUserMenu();
+
+    changeRoleSelect('operator', '[data-role="preview-role"]');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-role="confirm-dialog"]')).toBeTruthy(),
+    );
+    document.querySelector('[data-role="confirm-dialog"] [data-role="cancel"]').click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-role="confirm-dialog"]')).toBeNull(),
+    );
+    expect(document.querySelector('[data-role="viewing-as"]')).toBeNull();
+    expect(currentRoleLabel()).toBe('Jefa de Planta');
+    expectStoredRole('jefa', 'plant_manager');
+
+    openUserMenu();
+    changeRoleSelect('operator', '[data-role="preview-role"]');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-role="confirm-dialog"]')).toBeTruthy(),
+    );
+    document.querySelector('[data-role="confirm-dialog"] [data-role="confirm"]').click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-role="confirm-dialog"]')).toBeNull(),
+    );
+    expect(document.querySelector('[data-role="viewing-as"]').textContent).toContain('Operador');
+    expect(currentRoleLabel()).toBe('Operador');
+    expectStoredRole('jefa', 'plant_manager');
+    expect(document.querySelector('[data-module="roles"]')).toBeNull();
+
+    openUserMenu();
+    const restore = document.querySelector('[data-role="restore-role"]');
+    expect(restore.textContent).toContain('Volver a mi rol');
+    restore.click();
+    expect(document.querySelector('[data-role="viewing-as"]')).toBeNull();
+    expect(document.querySelector('[data-module="roles"]')).toBeTruthy();
+    expect(currentRoleLabel()).toBe('Jefa de Planta');
+  });
+
+  it('ofrece cambio de roles asignados sin "Ver como" a una cuenta no Jefa', async () => {
+    seedAdditionalRole('operador', 'planner');
+    await boot();
+    await enter(...CREDENTIALS.operator);
+    openUserMenu();
+
+    const assigned = document.querySelector('[data-role="assigned-role"]');
+    expect([...assigned.options].map((option) => option.value)).toEqual(['planner', 'operator']);
+    expect(document.querySelector('[data-role="preview-role"]')).toBeNull();
+    expect(document.querySelector('[data-role="user-menu"]').textContent).not.toContain('Ver como');
+
+    expect(globalThis.location.hash).toBe('#/scheduling');
+    changeRoleSelect('operator');
+    await vi.waitFor(() => expect(globalThis.location.hash).toBe('#/operator'));
+    expectStoredRole('operador', 'operator');
+    expect(document.querySelector('[data-role="viewing-as"]')).toBeNull();
+  });
+
   it('no ofrece selector de rol dentro del panel de planta', async () => {
     await boot();
     await enter(...CREDENTIALS.plant_manager);
 
     expect(globalThis.location.hash).toBe('#/plant');
     expect(document.querySelector('[data-role="content"] [data-role="role-select"]')).toBeNull();
+    expect(document.querySelector('[data-role="content"] [data-role="assigned-role"]')).toBeNull();
+    expect(document.querySelector('[data-role="content"] [data-role="preview-role"]')).toBeNull();
     expect(document.querySelectorAll('[data-select-role]')).toHaveLength(0);
-    expect(document.querySelector('[data-module="roles"]')).toBeNull();
+    expect(document.querySelector('[data-module="roles"]')).toBeTruthy();
   });
 
-  it('redirige #/admin-roles a #/roles solo para la Jefa', async () => {
+  it('abre #/roles y #/admin-roles en Configurar roles solo para la Jefa', async () => {
     await boot();
     await enter(...CREDENTIALS.plant_manager);
-    goToHash('#/admin-roles');
 
+    const expectConfigDefault = () => {
+      const tabs = [...document.querySelectorAll('[data-role="role-tab"]')];
+      expect(tabs.map((tab) => tab.dataset.tab)).toEqual(['config', 'roles']);
+      expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false']);
+      expect(tabs[0].disabled).toBe(false);
+      expect(document.querySelector('[data-panel="config"]').hidden).toBe(false);
+      expect(document.querySelector('[data-panel="roles"]').hidden).toBe(true);
+      expect(document.querySelectorAll('[data-role-card]')).toHaveLength(6);
+      expect(document.querySelectorAll('[data-role="admin-user-table"]')).toHaveLength(6);
+    };
+
+    goToHash('#/roles');
     expect(globalThis.location.hash).toBe('#/roles');
     expect(document.querySelector('[data-role="breadcrumb"] strong').textContent).toBe('Roles');
-    expect(document.querySelectorAll('[data-role-card]')).toHaveLength(6);
-    expect(document.querySelector('[data-role="role-tab"][data-tab="config"]').disabled).toBe(
-      false,
-    );
-    document.querySelector('[data-role="role-tab"][data-tab="config"]').click();
-    expect(document.querySelectorAll('[data-role="admin-user-table"]')).toHaveLength(6);
+    expectConfigDefault();
+
+    goToHash('#/admin-roles');
+    expect(globalThis.location.hash).toBe('#/roles');
+    expect(document.querySelector('[data-role="breadcrumb"] strong').textContent).toBe('Roles');
+    expectConfigDefault();
   });
 
   for (const [role, [username, password]] of Object.entries(CREDENTIALS)) {
@@ -283,7 +427,7 @@ describe('Reinicio de demo y contraseña', () => {
     );
 
     expect(document.querySelector('[data-role="login-form"]')).toBeNull();
-    expectStoredRole('jefa.planta', 'plant_manager');
+    expectStoredRole('jefa', 'plant_manager');
     expect(document.body.textContent).toContain('Datos de demo reiniciados');
   });
 
@@ -315,7 +459,7 @@ describe('Reinicio de demo y contraseña', () => {
     );
     expect(localStorage.getItem(SNAPSHOT_KEY)).toBe(before);
 
-    fillChangePassword(dialog, 'Estacion2026!', 'ClaveNueva123', 'distinta');
+    fillChangePassword(dialog, 'operador', 'ClaveNueva123', 'distinta');
     submitChangePassword(dialog);
     await vi.waitFor(() =>
       expect(dialog.querySelector('[data-role="change-password-error-confirm"]').hidden).toBe(
@@ -324,7 +468,7 @@ describe('Reinicio de demo y contraseña', () => {
     );
     expect(localStorage.getItem(SNAPSHOT_KEY)).toBe(before);
 
-    fillChangePassword(dialog, 'Estacion2026!', 'ClaveNueva123');
+    fillChangePassword(dialog, 'operador', 'ClaveNueva123');
     submitChangePassword(dialog);
     await vi.waitFor(() =>
       expect(document.querySelector('#toast-region').textContent).toContain(
@@ -336,11 +480,11 @@ describe('Reinicio de demo y contraseña', () => {
     );
 
     expect(currentRoleLabel()).toBe('Operador');
-    expectStoredRole('operador.planta', 'operator');
+    expectStoredRole('operador', 'operator');
     const snapshot = JSON.parse(localStorage.getItem(SNAPSHOT_KEY));
     for (const key of Object.keys(snapshot.data).filter((name) => name.startsWith('role_users_'))) {
       for (const row of snapshot.data[key]) {
-        if (row.username === 'operador.planta') expect(row.password).toBe('ClaveNueva123');
+        if (row.username === 'operador') expect(row.password).toBe('ClaveNueva123');
       }
     }
 
@@ -353,9 +497,9 @@ describe('Reinicio de demo y contraseña', () => {
     document.querySelector('[data-logout]').click();
     await vi.waitFor(() => expect(document.querySelector('[data-role="login-form"]')).toBeTruthy());
 
-    submitLogin('operador.planta', 'Estacion2026!');
+    submitLogin('operador', 'operador');
     expect(document.querySelector('[data-role="login-error"]').hidden).toBe(false);
-    await enter('operador.planta', 'ClaveNueva123');
+    await enter('operador', 'ClaveNueva123');
     expect(globalThis.location.hash).toBe('#/operator');
   });
 });

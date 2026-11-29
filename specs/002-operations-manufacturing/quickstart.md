@@ -161,12 +161,12 @@ El módulo es frontend-only: no requiere backend ni variables de entorno. Los da
 1. Abra el **Panel de planta** y seleccione un período con órdenes y paradas.
 2. Confirme las tarjetas de **carga**, **OEE**, **paradas por motivo** y **cumplimiento**; los valores deben coincidir con el detalle por centro.
 3. Verifique que un centro con `load_ratio > 1` se marca como sobrecargado y que los centros desactivados aparecen, sin carga, marcados como inactivos.
-4. Ingrese como `jefa.planta` / `ForjaPlanta26!`, ajuste un **umbral** (por ejemplo OEE `< 0.70`) y confirme que la alarma aparece o desaparece según el valor del período.
+4. Ingrese como `jefa` / `jefa`, ajuste un **umbral** (por ejemplo OEE `< 0.70`) y confirme que la alarma aparece o desaparece según el valor del período.
 5. Cierre sesión y verifique los permisos según la cuenta del login:
-   - `operador.planta` solo puede ver el panel;
-   - `planificador.ops` puede cambiar prioridad y exportar;
-   - `ingeniero.prod` ve el panel solo lectura;
-   - `jefa.planta` puede además ajustar umbrales y cancelar órdenes.
+   - `operador` solo puede ver el panel;
+   - `planificador` puede cambiar prioridad y exportar;
+   - `ingeniero` ve el panel solo lectura;
+   - `jefa` puede además ajustar umbrales y cancelar órdenes.
 6. Como `planner`, cambie la **prioridad** de una orden `planned` y confirme que se refleja en la tabla; intente con una orden `in_progress` y confirme el rechazo.
 7. Como `plant_manager`, **cancele** una orden: exija motivo, confirme y verifique que conserva sus operaciones y registros de ejecución.
 8. **Exporte** el reporte a PDF y Excel; ambos deben contener los indicadores del período y no incluir datos por operador.
@@ -245,7 +245,7 @@ El módulo es frontend-only: no requiere backend ni variables de entorno. Los da
 4. **Turno del operador** (60 s): en **Estación**, inicie, ajuste contadores, registre un atraso y finalice con confirmación.
 5. **Cierre y escalamiento** (40 s): valide el cierre en **Supervisión**; escale un incidente y confirme el ticket urgente y el estado *En fallo*.
 6. **Mantenimiento** (50 s): tome el ticket más antiguo, resuélvalo con marcas de parada y confirme que la máquina sale de *En fallo*.
-7. **Panel de planta** (40 s): ingrese como `jefa.planta`, revise carga/OEE/paradas, ajuste un umbral y cancele una orden con motivo.
+7. **Panel de planta** (40 s): ingrese como `jefa`, revise carga/OEE/paradas, ajuste un umbral y cancele una orden con motivo.
 8. **Balance de líneas** (45 s): identifique el cuello crítico (≥ 95 %), confirme la reasignación simulada Soldadura 1 → Soldadura 2 y abra el detalle por orden.
 9. **Recarga** (20 s): recargue la página, confirme que turno, atrasos, asignaciones, umbrales y fechas persisten en `erp.manufacturing.v2`, y que el balance se recalcula sin dejar solicitudes registradas.
 
@@ -253,24 +253,25 @@ El módulo es frontend-only: no requiere backend ni variables de entorno. Los da
 
 ## 17. Cuentas, roles y acceso (US-12; FR-13/FR-19/FR-20)
 
-1. Limpie `localStorage` o use **Reiniciar datos de demo** como `jefa.planta` para recuperar las credenciales iniciales. Ingrese con una y solo una de estas cuentas:
+1. Limpie `localStorage` o use **Reiniciar datos de demo** como `jefa` para recuperar las credenciales iniciales. Ingrese con una y solo una de estas cuentas:
 
    | Usuario | Contraseña | Persona | Módulo de inicio |
    |---|---|---|---|
-   | `jefa.planta` | `ForjaPlanta26!` | Bárbara Ilicura Sotomayor | Panel de planta (`#/plant`) |
-   | `planificador.ops` | `Calendario2026!` | Marisol Antihuala Cárcamo | Planificación (`#/scheduling`) |
-   | `ingeniero.prod` | `RutaOptimal26!` | Efraín Troncoso Bustamante | Balance de líneas (`#/line-balance`) |
-   | `supervisor.linea` | `TurnoLinea26!` | Cristóbal Zermeño Aravena | Supervisión (`#/supervision`) |
-   | `operador.planta` | `Estacion2026!` | Yanis Cheuquemán Linco | Estación (`#/operator`) |
-   | `mantencion.mgr` | `TallerMaq26!` | Ruperto Espinoza Gaete | Mantenimiento (`#/maintenance`) |
+   | `jefa` | `jefa` | Bárbara Ilicura Sotomayor | Panel de planta (`#/plant`) |
+   | `planificador` | `planificador` | Marisol Antihuala Cárcamo | Planificación (`#/scheduling`) |
+   | `ingeniero` | `ingeniero` | Efraín Troncoso Bustamante | Balance de líneas (`#/line-balance`) |
+   | `supervisor` | `supervisor` | Cristóbal Zermeño Aravena | Supervisión (`#/supervision`) |
+   | `operador` | `operador` | Yanis Cheuquemán Linco | Estación (`#/operator`) |
+   | `mantencion` | `mantencion` | Ruperto Espinoza Gaete | Mantenimiento (`#/maintenance`) |
 
-   `usuario`, `test` y `doble` deben fallar. Cada login abre directamente su módulo de inicio y no aparece ningún control de cambio de rol en la cabecera ni en los paneles.
-2. El menú superior es el único lugar con **Cambiar contraseña** y, solo para `jefa.planta`, **Ver como**. Pruebe una contraseña actual incorrecta, luego guarde una nueva con su confirmación; el cambio persiste en `erp.manufacturing.v2` y sigue vigente tras logout y recarga. "Ver como" solo previsualiza: cancele, confirme y vuelva a "Volver a mi rol" sin cambiar credenciales ni permisos.
+   `usuario`, `test` y `doble` deben fallar. Cada cuenta arranca en un solo rol y el login abre su módulo de inicio; si la Jefa le asigna roles adicionales, el primero asignado en orden canónico es el rol inicial y el cambio entre todos los asignados aparece únicamente en el menú superior. No hay controles de rol dentro de paneles, módulos ni tarjetas.
+2. En el menú superior, **Cambiar rol** solo aparece con dos o más roles asignados, no pide confirmación, persiste el rol elegido en `erp.manufacturing.role` y reevalúa `MODULE_ACCESS` sin recargar; compruebe que el botón lateral **Roles** aparece solo con el rol activo `plant_manager`. Ese mismo menú contiene **Cambiar contraseña** y, solo para la Jefa, **Ver como**. Pruebe una contraseña actual incorrecta, luego guarde una nueva con su confirmación; el cambio persiste en `erp.manufacturing.v2` y sigue vigente tras logout y recarga. "Ver como" abre `ConfirmDialog.js`, solo previsualiza sin persistir ni ampliar permisos: cancele, confirme y vuelva a **Volver a mi rol** sin cambiar credenciales.
 3. Verifique la matriz FR-22 con cada cuenta: el Operador solo ve y reporta incidentes en Mantenimiento; el Encargado de Mantenimiento y la Jefa toman/cierran tickets; Planificador y Jefa liberan, reprograman o cancelan órdenes; Ingeniero edita BOM, rutas y balance; solo la Jefa configura umbrales. Las acciones no permitidas no aparecen y, si se fuerzan por URL o desde la consola, el store devuelve `permission-denied` sin mutar el snapshot.
-4. La única página **Roles** (`#/roles`) aparece solo en la navegación de `jefa.planta` y muestra las seis tarjetas con la configuración integrada. `#/admin-roles` redirige a `#/roles` para la Jefa y es denegado para cualquier otra cuenta; no existe el botón “Datos de roles”.
-5. En la configuración confirme las seis tablas. El botón “+” agrega filas “Rol 2” a “Rol 6”; al llegar a seis se deshabilita, las filas extra se pueden quitar y **Agregar** crea el usuario en todos los roles elegidos con contraseña inicial igual al nombre de usuario, deduplica repeticiones, muestra un toast y vuelve a una sola fila. Cada chip permite **Quitar** (×) con confirmación; rechazar al último `plant_manager` no muta el snapshot.
-6. Verifique `MODULE_ACCESS`: `production_engineer` accede a `dashboard`, `bom`, `line-balance` y `plant` solo lectura; supervisor no ve `orders`; operator ve exactamente `operator` y `scheduling` y en Planificación solo **Calendario**; maintenance ve exactamente `maintenance` y `scheduling` y en **Listado** ve “Mantenimientos activos” en lugar de órdenes; `roles` solo para la Jefa. Los IDs de ruta no cambian.
-7. Revise privacidad: `operator`, `planner` y `production_engineer` no ven nombres de `hr_employees` ni de técnicos; `supervisor` ve nombres de operarios; `maintenance` ve nombres de técnicos. Las ventanas, confirmaciones y toasts se imprimen por encima de encabezados sticky y barras fijas.
+4. La única página **Roles** (`#/roles`) aparece en la navegación solo cuando el rol activo es `plant_manager`, aunque la cuenta tenga otros roles asignados, y muestra las seis tarjetas con la configuración integrada. `#/admin-roles` redirige a `#/roles` para ese rol activo y es denegado para los demás; no existe el botón “Datos de roles”.
+5. En la configuración confirme las seis tablas. El botón “+” agrega filas “Rol 2” a “Rol 6”; al llegar a seis se deshabilita, las filas extra se pueden quitar y **Agregar** crea el usuario en todos los roles elegidos con contraseña inicial igual al nombre de usuario, deduplica repeticiones, muestra un toast con los roles y vuelve a una sola fila. **Asignar rol adicional** autocompleta usuarios existentes, rechaza duplicados y persiste la nueva fila con toast.
+6. Cada chip permite **Quitar** (×) con `ConfirmDialog.js`; al confirmar se elimina solo el rol indicado y la cuenta conserva los demás. Rechazar al último `plant_manager` no muta el snapshot. Las tablas y el autocompletado se actualizan tras cada mutación.
+7. Verifique `MODULE_ACCESS`: `production_engineer` accede a `dashboard`, `bom`, `line-balance` y `plant` solo lectura; supervisor no ve `orders`; operator ve exactamente `operator` y `scheduling` y en Planificación solo **Calendario**; maintenance ve exactamente `maintenance` y `scheduling` y en **Listado** ve “Mantenimientos activos” en lugar de órdenes; `roles` solo para el rol activo `plant_manager`. Los IDs de ruta no cambian.
+8. Revise privacidad: `operator`, `planner` y `production_engineer` no ven nombres de `hr_employees` ni de técnicos; `supervisor` ve nombres de operarios; `maintenance` ve nombres de técnicos. Las ventanas, confirmaciones y toasts se imprimen por encima de encabezados sticky y barras fijas.
 
 ## 18. Planificación y calendario (US-13; FR-19/FR-20)
 
@@ -313,6 +314,7 @@ El módulo es frontend-only: no requiere backend ni variables de entorno. Los da
 | AC-67 a AC-75 | §20: tres pestañas, Máquinas, Tickets, tres bloques, fechas, resolución e inmutabilidad. |
 | AC-76 | §22: mejoras de `main`, rutas, paquete y `vitest.config.mjs` intactos. |
 | AC-82 a AC-90 / AC-117 / AC-118 | §17:Roles único, "Ver como" de la Jefa, bajas, cambio de contraseña y alta multi-rol de hasta seis. |
+| AC-34, AC-47, AC-49, AC-50, AC-82 a AC-86, AC-117, AC-118, AC-126, AC-128, AC-131, AC-132 (Fase 34) | §17: roles recolectados de las seis tablas, cambio solo en el menú superior con persistencia, "Roles" según rol activo, "Ver como" con confirmación, alta multi-rol con "+", "Asignar rol adicional" y baja con "×" conservando los otros roles. |
 | AC-120 a AC-126 / AC-133 a AC-136 | §23: dataset semilla, permisos por acción, volumen de 500 órdenes y ausencia de elementos del template 001. |
 
 ## 22. Solución de problemas y regresión
@@ -327,7 +329,7 @@ El módulo es frontend-only: no requiere backend ni variables de entorno. Los da
 
 ## 23. Datos de demostración y permisos (FR-21/FR-22/FR-23)
 
-1. Use **Reiniciar datos de demo** como `jefa.planta` y confirme el dataset semilla de `spec.md`:
+1. Use **Reiniciar datos de demo** como `jefa` y confirme el dataset semilla de `spec.md`:
    - 13 productos, de ellos 4 bienes terminados (`Bicicleta Urbana 700c`, `Bicicleta Cargo 700c`, `Cuadro Soldado`, `Rueda Armada`) con BOM de hasta 4 niveles;
    - 10 centros de trabajo con `Horno de Curado` inactivo y sin programación nueva;
    - 40 órdenes en los meses anterior, actual y siguiente y en los cinco estados; 4 órdenes `planned` sin fechas aparecen en la bandeja "Pendiente de horario";
@@ -336,10 +338,10 @@ El módulo es frontend-only: no requiere backend ni variables de entorno. Los da
    - 5 preventivas (1 vencida, 2 vigentes, 1 en curso, 1 completada) y 12 empleados de RR.HH. con nombres únicos;
    - 6 cuentas, una por rol, con las credenciales literales de §17.
 2. Verifique las reglas de permisos alineadas con FR-22:
-   - `operador.planta` no ve acciones de edición/cierre en Mantenimiento y solo puede reportar incidentes;
-   - `mantencion.mgr` y `jefa.planta` toman y cierran tickets;
-   - `planificador.ops` y `jefa.planta` liberan, reprograman y cancelan órdenes;
-   - `ingeniero.prod` edita BOM, rutas y balance, sin operar sobre órdenes ni umbrales.
+   - `operador` no ve acciones de edición/cierre en Mantenimiento y solo puede reportar incidentes;
+   - `mantencion` y `jefa` toman y cierran tickets;
+   - `planificador` y `jefa` liberan, reprograman y cancelan órdenes;
+   - `ingeniero` edita BOM, rutas y balance, sin operar sobre órdenes ni umbrales.
 3. Fuerce una acción denegada por URL o por consola y confirme que no hay mutación ni toast de éxito; el store devuelve `permission-denied`.
 4. Genere el conjunto `demo-volume-500` solo si va a ejecutar SC-07: 500 órdenes deterministas con BOM de 4 niveles, sin instalarlo en el arranque; confirme que las interacciones del panel responden en menos de 100 ms.
 5. Confirme que no aparecen Entidades, Documentos, pestañas ni campos personalizados del template 001, y que no existen `src/storage.js` ni `src/module-config.js`.

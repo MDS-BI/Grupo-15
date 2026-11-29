@@ -14,12 +14,12 @@ import { DEMO_ACCOUNTS, ROLE_USERS } from '../../src/data/fixtures/demo-accounts
 import { ManufacturingStore } from '../../src/data/ManufacturingStore.js';
 
 const ACCOUNT_ROLES = {
-  'jefa.planta': 'plant_manager',
-  'planificador.ops': 'planner',
-  'ingeniero.prod': 'production_engineer',
-  'supervisor.linea': 'supervisor',
-  'operador.planta': 'operator',
-  'mantencion.mgr': 'maintenance',
+  jefa: 'plant_manager',
+  planificador: 'planner',
+  ingeniero: 'production_engineer',
+  supervisor: 'supervisor',
+  operador: 'operator',
+  mantencion: 'maintenance',
 };
 
 const ALL_MODULES = Object.keys(MODULE_ACCESS);
@@ -52,6 +52,27 @@ describe('Acceso por roles canónicos', () => {
     }
     expect(rolesForUsername(ROLE_USERS, '')).toEqual([]);
     expect(rolesForUsername(ROLE_USERS, 'desconocido')).toEqual([]);
+  });
+
+  it('recolecta todos los roles de una cuenta en orden canónico', () => {
+    const roleUsers = JSON.parse(JSON.stringify(ROLE_USERS));
+    const extra = {
+      id: 'ru_extra_jefa',
+      company_id: 'cmp_1',
+      username: 'jefa',
+      password: 'jefa',
+      created_at: '2026-01-01T00:00:00.000Z',
+    };
+    roleUsers.operator.push({ ...extra });
+    roleUsers.maintenance.push({ ...extra });
+
+    expect(rolesForUsername(roleUsers, ' JEFA ')).toEqual([
+      'plant_manager',
+      'operator',
+      'maintenance',
+    ]);
+    expect(rolesForUsername(roleUsers, '')).toEqual([]);
+    expect(rolesForUsername(roleUsers, 'desconocido')).toEqual([]);
   });
 
   it('consolida módulos y permisos de forma consistente con MODULE_ACCESS', () => {
@@ -94,7 +115,7 @@ describe('Store de administración de roles', () => {
   it('resuelve la sexta tabla y una sola fila por cuenta demo', () => {
     const store = new ManufacturingStore({ storage: memoryStorage(), hydrate: false });
     expect(store.roleUsersFor('production_engineer').map((row) => row.username)).toEqual([
-      'ingeniero.prod',
+      'ingeniero',
     ]);
     for (const [username, role] of Object.entries(ACCOUNT_ROLES)) {
       expect(store.rolesForUsername(username)).toEqual([role]);
@@ -119,5 +140,26 @@ describe('Store de administración de roles', () => {
     expect(reloaded.rolesForUsername('nueva')).toEqual(['planner']);
     expect(reloaded.resetDemoData()).toBe(true);
     expect(reloaded.rolesForUsername('nueva')).toEqual([]);
+  });
+
+  it('persiste altas multi-rol sin duplicados y conserva el orden canónico', () => {
+    const storage = memoryStorage();
+    const store = new ManufacturingStore({ storage, hydrate: false });
+    store.setSessionRole('plant_manager', 'plant_manager');
+
+    const created = store.createUserWithRoles(' Multicrol ', [
+      'maintenance',
+      'operator',
+      'planner',
+      'operator',
+      'inexistente',
+    ]);
+
+    expect(created).toHaveLength(3);
+    expect(store.rolesForUsername('multicrol')).toEqual(['planner', 'operator', 'maintenance']);
+    const reloaded = new ManufacturingStore({ storage, hydrate: true });
+    expect(reloaded.rolesForUsername('multicrol')).toEqual(['planner', 'operator', 'maintenance']);
+    expect(reloaded.resetDemoData()).toBe(true);
+    expect(reloaded.rolesForUsername('multicrol')).toEqual([]);
   });
 });

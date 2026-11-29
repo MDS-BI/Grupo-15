@@ -41,10 +41,9 @@ beforeEach(() => {
   document.body.append(
     RoleAccessPanel({
       currentRole: 'plant_manager',
-      username: 'jefa.planta',
+      username: 'jefa',
       store: new ManufacturingStore({ storage: memoryStorage() }),
       modules: [{ id: 'maintenance', label: 'Mantenimiento' }],
-      initialTab: 'roles',
     }),
   );
 });
@@ -55,6 +54,13 @@ afterEach(() => {
 });
 
 describe('Hover oscurecido en tarjetas de rol (US-12 / AC-104)', () => {
+  it('abre por defecto en Configurar roles con el orden esperado', () => {
+    const tabs = [...document.querySelectorAll('[data-role="role-tab"]')];
+    expect(tabs.map((tab) => tab.dataset.tab)).toEqual(['config', 'roles']);
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false']);
+    expect(document.querySelector('[data-panel="config"]').hidden).toBe(false);
+  });
+
   it('oscurece toda el área de las tarjetas sin cambiar tamaño ni esquinas', () => {
     expect(document.querySelectorAll('[data-role-card]').length).toBeGreaterThan(1);
     expect(cssRule('.role-card')).toMatch(/cursor:\s*pointer/);

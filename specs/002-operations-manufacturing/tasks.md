@@ -1072,3 +1072,55 @@ T278 trazabilidad AC-88–AC-103 en specs/002-operations-manufacturing/spec.md
 - [X] T361 Marcar T327–T360 como `[X]` y actualizar en `specs/002-operations-manufacturing/spec.md` el estado de AC-07, AC-34, AC-41, AC-82, AC-87, AC-117, AC-118, AC-120–AC-126, AC-128–AC-132 y AC-136 a `Verificado` solo cuando sus pruebas correspondientes pasen.
 
 **Punto de control**: la Fase 33 deja 35 tareas nuevas (`T327`–`T361`), conserva Fases 1–32 intactas, implementa FR-13/FR-21/FR-22/FR-23, documenta la excepción a FR-18 y cierra solo con `npm test -- --run`, `npm run build`, `npm run lint` y `npm run format:check` en verde.
+
+---
+
+## Fase 34: Multi-rol vigente, barra lateral y administración restaurada (2026-11-29)
+
+**Objetivo**: cerrar el ajuste vigente de `spec.md` para US-12: mostrar "Roles" en la barra lateral solo con rol activo `plant_manager`, recolectar todos los roles asignados, permitir el cambio entre roles asignados desde el menú superior, restaurar el alta multi-rol y la asignación adicional, y alinear documentación y pruebas sin tocar las Fases 1–33.
+
+**Dependencias**: ejecutar después de T361. Conservar íntegramente las Fases 1–33, `package.json`, `vitest.config.mjs`, `README.md`, las seis credenciales de FR-13, la matriz FR-22/FR-23 y el dataset FR-21. Las tareas de un mismo archivo se ejecutan en el orden listado.
+
+**Prueba independiente US-12**: con una cuenta de un solo rol no aparece el selector de roles; con una cuenta inscrita en varias tablas aparece en el menú superior, el rol elegido persiste en `erp.manufacturing.role` y reevalúa `MODULE_ACCESS` sin recargar; "Roles" aparece en la barra lateral solo cuando el rol activo es `plant_manager`, aunque la cuenta tenga otros roles; la Jefa conserva "Ver como" como previsualización separada; `#/roles` permite alta de uno a seis roles, asignación adicional y baja confirmada sin vaciar `plant_manager`.
+
+**Prueba independiente documental**: `spec.md`, `data-model.md`, `quickstart.md`, `tasks.md` y las suites `login-shell.test.js`, `role-admin-panel.test.js` y `role-access.test.js` describen el mismo comportamiento multi-rol vigente, sin contradicciones con el estado histórico de Fase 33.
+
+### Pruebas — Fase 34 (escribir primero) ⚠️
+
+- [X] T362 [P] [US12] Actualizar `tests/unit/role-access.test.js` para que `rolesForUsername()` devuelva **todos** los roles del usuario en orden `CANONICAL_ROLES` cuando aparece en varias de las seis tablas, conserve `[]` para usuario vacío/inexistente y mantenga el caso de una sola fila por cuenta demo.
+- [X] T363 [P] [US12] Actualizar `tests/unit/demo-accounts.test.js` para conservar las seis credenciales iniciales de FR-13, una fila por tabla en el estado inicial, y verificar que `authenticate()` entrega varios roles cuando un mismo usuario fue inscrito en varias tablas.
+- [X] T364 [P] [US12] Actualizar `tests/unit/role-user-credentials.test.js` para verificar que `changeUserPassword()` actualiza la credencial en **todas** las tablas donde aparece una cuenta multi-rol y que la nueva contraseña sigue vigente tras recarga.
+- [X] T365 [P] [US12] Actualizar `tests/integration/role-admin-panel.test.js` reemplazando las aserciones "un único desplegable", "sin botón +" y "una sola tabla" por: botón "+", filas "Rol 2" a "Rol 6", deshabilitación al llegar a seis, sin duplicados, al menos un rol obligatorio, alta en todas las tablas elegidas, toast con los roles y formulario reiniciado a una fila.
+- [X] T366 [P] [US12] Actualizar `tests/integration/role-admin-panel.test.js` añadiendo cobertura de `admin-assign-form`: autocompletado desde `admin-user-options`, `admin-assign-role`, rechazo de duplicados, persistencia con `assignRoleToUser`, toast y conservación de los roles previos al quitar uno de varios con "×" y `ConfirmDialog.js`.
+- [X] T367 [P] [US12] Actualizar `tests/integration/login-shell.test.js` para verificar: botón lateral "Roles" visible para rol activo `plant_manager` y oculto para los otros cinco roles activos, incluso si la cuenta tiene `plant_manager` asignado; selector de roles asignado al menú superior solo con dos o más roles; persistencia y restauración de `erp.manufacturing.role` tras recarga; ausencia de controles de rol dentro de paneles; y "Ver como" exclusivo de la Jefa con `ConfirmDialog.js` y "Volver a mi rol".
+- [X] T368 [P] [US12] Actualizar `tests/integration/action-access.test.js` para comprobar que `can(role, action)` y las mutaciones del store se evalúan contra el rol activo elegido desde el menú, que una cuenta con `plant_manager` asignado pero otro rol activo no ve `#/roles`, y que la intersección con "Ver como" sigue limitando la previsualización de la Jefa.
+
+### Implementación — US-12 (resolución, navegación y menú superior)
+
+- [X] T369 [US12] Cambiar `rolesForUsername()` en `src/domain/role-access.js` de `CANONICAL_ROLES.find(...)` a `CANONICAL_ROLES.filter(...)`, conservando `normalizeUsername()`, el orden canónico, un rol por tabla como máximo y el retorno `[]` para entradas vacías.
+- [X] T370 [US12] Corregir `sidebarModules()` en `src/manufacturing-main.js` eliminando el filtro que siempre quita `module.id === 'roles'`, de modo que `visibleModules()` aplique `isModuleAllowed(state.role, module.id)` y la barra lateral muestre "Roles" solo cuando el rol activo es `plant_manager`.
+- [X] T371 [US12] Refactorizar `roleChoicesFor()`, `loadRole()`, `login()` y `selectEffectiveRole()` en `src/manufacturing-main.js` para trabajar con la lista completa de roles devuelta por `rolesForUsername()`, elegir como rol inicial el primero asignado, respetar `erp.manufacturing.role` solo si pertenece a esa lista, persistir el rol activo elegido y ofrecer cambio solo cuando `assignedRoles.length >= 2`.
+- [X] T372 [US12] Actualizar `userMenu()` y `renderShell()` en `src/manufacturing-main.js` para separar el selector de roles asignados (`data-role="assigned-role"`, sin confirmación, junto a "Cerrar sesión") del selector `data-role="preview-role"` de "Ver como" de la Jefa, abriendo este último con `ConfirmDialog.js`, mostrando "Volver a mi rol" y evitando el banner "Viendo como" durante cambios entre roles asignados.
+- [X] T373 [US12] Quitar en `src/manufacturing-main.js` y `src/components/RoleAccessPanel.js` la vía `onRoleChange` de las seis tarjetas de rol, dejando las tarjetas como resumen informativo y garantizando que ningún módulo, panel ni tarjeta ofrezca cambio de rol.
+- [X] T374 [US12] Ampliar `setSessionRole()` en `src/data/ManufacturingStore.js` para conservar `assignedRoles` y `activeRole` junto a `realRole`, usar `activeRole` en las comprobaciones `can(role, action)` cuando pertenezca a `assignedRoles`, y aplicar la intersección de permisos únicamente cuando exista `previewRole` de "Ver como".
+
+### Implementación — US-12 (administración multi-rol)
+
+- [X] T375 [US12] Restaurar en `src/components/RoleAdminPanel.js` el formulario "Agregar usuario" con contenedor `data-role="admin-role-rows"`, desplegables "Rol"/"Rol N", botón "+" hasta seis filas, botón de quitar fila, deduplicación, validación de al menos un rol y reinicio a una sola fila tras el alta con `createUserWithRoles()` y `showToast()`.
+- [X] T376 [US12] Restaurar en `src/components/RoleAdminPanel.js` el formulario "Asignar rol adicional" (`data-role="admin-assign-form"`) con input `data-role="admin-existing-username"` enlazado a `admin-user-options`, selector `data-role="admin-assign-role"`, rechazo de duplicados y persistencia con `assignRoleToUser()` confirmada con `showToast()`.
+- [X] T377 [US12] Conservar en `src/components/RoleAdminPanel.js` las seis tablas `data-role="admin-user-table"` y el botón "×" de `data-action="roles.editar"`, reutilizando `ConfirmDialog.js`, quitando solo el rol indicado para que la cuenta conserve sus otros roles, bloqueando la baja del último `plant_manager` y actualizando tablas, tarjetas y `admin-user-options` tras cada mutación.
+
+### Documentación y trazabilidad
+
+- [X] T378 [P] Actualizar las reglas de `role_permissions` y de las seis tablas en `specs/002-operations-manufacturing/data-model.md` §§3.22–3.28: estado inicial de una cuenta por rol, `rolesForUsername()` con `filter()`, `authenticate()` con todos los roles, `createUserWithRoles()`, `assignRoleToUser()`, `removeRoleUser()`, cambio entre roles asignados solo desde el menú superior y evaluación de `MODULE_ACCESS` contra el rol activo, sin alterar credenciales ni la matriz FR-22.
+- [X] T379 Actualizar la cardinalidad y el ERD de `specs/002-operations-manufacturing/data-model.md` §4 para reemplazar "cada cuenta demo resuelve un único rol; no hay unión de roles" por "una cuenta puede pertenecer a varias tablas y resuelve varios roles; el rol activo se elige entre ellos".
+- [X] T380 [P] Actualizar `specs/002-operations-manufacturing/quickstart.md` §17 para describir: cuentas demo con un rol inicial, cambio entre roles asignados desde el menú superior, "Ver como" de la Jefa con confirmación, botón lateral "Roles" según rol activo, alta multi-rol con "+", "Asignar rol adicional" y baja con "×" conservando otros roles.
+- [X] T381 Actualizar el mapa de criterios de `specs/002-operations-manufacturing/quickstart.md` §21 para incluir AC-34, AC-47, AC-49, AC-50, AC-82 a AC-86, AC-117, AC-118, AC-126, AC-128, AC-131 y AC-132 con las verificaciones de Fase 34, conservando las filas históricas de Fases 1–33.
+
+### Compuertas y trazabilidad — Fase 34
+
+- [X] T382 Ejecutar `npm test -- --run` desde `package.json` y corregir todos los fallos de `tests/unit/` y `tests/integration/` hasta que las suites vigentes terminen en verde.
+- [X] T383 Ejecutar `npm run build`, `npm run lint` y `npm run format:check` desde `package.json`, corrigiendo únicamente hallazgos de los archivos modificados en Fase 34.
+- [X] T384 Marcar T362–T383 como `[X]` en `specs/002-operations-manufacturing/tasks.md` y cambiar en `specs/002-operations-manufacturing/spec.md` los AC reformulados el 2026-11-29 de `Pendiente` a `Verificado` solo cuando sus pruebas correspondientes pasen.
+
+**Punto de control**: la Fase 34 deja 23 tareas nuevas (`T362`–`T384`), conserva Fases 1–33 intactas, cierra US-12 según el ajuste vigente del 2026-11-29 y solo se marca completa cuando `npm test -- --run`, `npm run build`, `npm run lint` y `npm run format:check` están en verde.

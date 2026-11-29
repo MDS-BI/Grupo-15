@@ -1,24 +1,21 @@
 import { el, escapeHtml } from './format.js';
 import { RoleAdminPanel } from './RoleAdminPanel.js';
-import { confirmDialog } from './ConfirmDialog.js';
 import {
   ROLE_ORDER,
   ROLE_LABELS,
   ROLE_DESCRIPTIONS,
   isModuleAllowed,
 } from '../domain/access-control.js';
-import { roleChangeMessage } from '../domain/role-access.js';
 
 export function RoleAccessPanel({
   currentRole,
   username,
   store,
   modules = [],
-  initialTab = 'roles',
-  onRoleChange,
+  initialTab = 'config',
 } = {}) {
   const canConfigure = currentRole === 'plant_manager' && Boolean(store);
-  let activeTab = canConfigure && initialTab === 'config' ? 'config' : 'roles';
+  let activeTab = canConfigure && initialTab !== 'roles' ? 'config' : 'roles';
 
   const availableRoles =
     currentRole === 'plant_manager'
@@ -37,11 +34,11 @@ export function RoleAccessPanel({
       </header>
       <nav class="role-tabs maintenance-tabs" role="tablist" aria-label="Secciones de roles">
         <button type="button" class="role-tabs__tab maintenance-tabs__tab" role="tab"
-          data-role="role-tab" data-tab="roles" aria-controls="role-tabpanel-roles"
-          aria-selected="${activeTab === 'roles'}" ${canConfigure ? 'data-action="roles.ver"' : ''}>Roles</button>
-        <button type="button" class="role-tabs__tab maintenance-tabs__tab" role="tab"
           data-role="role-tab" data-tab="config" aria-controls="role-tabpanel-config"
           aria-selected="${activeTab === 'config'}" ${canConfigure ? 'data-action="roles.configurar"' : 'disabled aria-disabled="true"'}>Configurar roles</button>
+        <button type="button" class="role-tabs__tab maintenance-tabs__tab" role="tab"
+          data-role="role-tab" data-tab="roles" aria-controls="role-tabpanel-roles"
+          aria-selected="${activeTab === 'roles'}" ${canConfigure ? 'data-action="roles.ver"' : ''}>Roles</button>
       </nav>
       <section class="maintenance-tabpanel role-tabpanel" role="tabpanel" id="role-tabpanel-roles"
         data-role="role-panel" data-panel="roles" ${activeTab === 'roles' ? '' : 'hidden'}>
@@ -97,20 +94,9 @@ export function RoleAccessPanel({
     }
   }
 
-  root.addEventListener('click', async (event) => {
+  root.addEventListener('click', (event) => {
     const tab = event.target.closest('[data-role="role-tab"]');
-    if (tab) {
-      selectTab(tab.dataset.tab);
-      return;
-    }
-    const card = event.target.closest('[data-role-card]');
-    if (!card || card.dataset.roleCard === currentRole) return;
-    const confirmed = await confirmDialog({
-      title: 'Cambiar rol',
-      message: roleChangeMessage(card.dataset.roleCard),
-      confirmLabel: 'Cambiar rol',
-    });
-    if (confirmed) onRoleChange?.(card.dataset.roleCard);
+    if (tab) selectTab(tab.dataset.tab);
   });
 
   renderCards();
